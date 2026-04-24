@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Nutzer: Profil lesbar für authentifizierte Nutzer. Das Feld `credits`
+    // darf NUR von Cloud Functions (Admin SDK) geschrieben werden.
+    match /users/{userId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.credits == 0;
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.credits == resource.data.credits;
+
+      allow delete: if false;
+    }
+
+    // Skill-Transfers: Lesen für Beteiligte. Status/Confirmations werden
+    // ausschließlich von Cloud Functions gesetzt - direkte Client-Writes
+    // sind gesperrt.
+    match /skillTransfers/{transferId} {
+      allow read: if request.auth != null
+        && (request.auth.uid == resource.data.providerId
+            || request.auth.uid == resource.data.requesterId);
+
+      allow create, update, delete: if false;
+    }
+  }
+}
